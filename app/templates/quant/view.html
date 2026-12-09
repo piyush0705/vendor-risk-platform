@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% block title %}FAIR results{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% block content %}
+{% set s = q.results.summary %}{% set wc = q.results.with_control %}
+<div class="topbar"><div><h1>FAIR analysis results</h1><div class="small-muted"><a href="{{ url_for('vendors.detail', vid=q.vendor_id, tab='quant') }}">{{ q.vendor.name }}</a> · {{ q.scenario }} · {{ q.results.iterations|num }} iterations · {{ q.created_at|dt }} by {{ q.created_by }}</div></div>
+{% if current_user.can_edit %}<div class="d-flex gap-2"><a href="{{ url_for('quant.new', vid=q.vendor_id) }}" class="btn btn-sm btn-outline-primary">New run</a><form method="post" action="{{ url_for('quant.delete', qid=q.id) }}" data-confirm="Delete analysis?">{{ csrf() }}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form></div>{% endif %}</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-2"><div class="card kpi h-100"><div class="label">Mean ALE</div><div class="value" style="font-size:1.4rem">{{ s.mean|eur }}</div></div></div>
+  <div class="col-md-2"><div class="card kpi h-100"><div class="label">Median (P50)</div><div class="value" style="font-size:1.4rem">{{ s.p50|eur }}</div></div></div>
+  <div class="col-md-2"><div class="card kpi h-100"><div class="label">P90</div><div class="value" style="font-size:1.4rem">{{ s.p90|eur }}</div></div></div>
+  <div class="col-md-2"><div class="card kpi h-100"><div class="label">P95 (1-in-20 yr)</div><div class="value" style="font-size:1.4rem">{{ s.p95|eur }}</div></div></div>
+  <div class="col-md-2"><div class="card kpi h-100"><div class="label">P(any loss / yr)</div><div class="value" style="font-size:1.4rem">{{ '%.0f'|format(s.prob_any_loss*100) }}%</div></div></div>
+  <div class="col-md-2"><div class="card kpi h-100"><div class="label">P(exceed appetite)</div><div class="value" style="font-size:1.4rem">{{ '%.0f%%'|format(q.results.prob_exceed_appetite*100) if q.results.prob_exceed_appetite is defined else '-' }}</div><div class="small-muted">appetite {{ q.inputs.risk_appetite|eur }}</div></div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Loss exceedance curve</div><div class="card-body"><div class="chart-box" style="height:300px"><canvas id="lec"></canvas></div><div class="small-muted">Probability that annual loss exceeds a given amount. Dashed line: risk appetite.</div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Distribution of annual loss (years with a loss)</div><div class="card-body"><div class="chart-box" style="height:300px"><canvas id="hist"></canvas></div><div class="small-muted">{{ '%.0f'|format(q.results.histogram.zero_share*100) }}% of simulated years had no loss event.</div></div></div></div>
+</div>
+{% if wc %}
+<div class="card mb-3"><div class="card-header">Management decision: proposed control</div><div class="card-body"><div class="row text-center">
+  <div class="col"><div class="label small-muted">ALE before</div><div class="fs-4 fw-bold">{{ s.mean|eur }}</div></div>
+  <div class="col"><div class="label small-muted">ALE after control</div><div class="fs-4 fw-bold">{{ wc.summary.mean|eur }}</div></div>
+  <div class="col"><div class="label small-muted">Annual risk reduction</div><div class="fs-4 fw-bold text-success">{{ wc.risk_reduction|eur }}</div></div>
+  <div class="col"><div class="label small-muted">Control cost / yr</div><div class="fs-4 fw-bold">{{ wc.control_cost|eur }}</div></div>
+  <div class="col"><div class="label small-muted">ROSI</div><div class="fs-4 fw-bold {{ 'text-success' if wc.rosi and wc.rosi > 0 else 'text-danger' }}">{{ '%.0f%%'|format(wc.rosi*100) if wc.rosi is not none else '-' }}</div></div>
+</div>
+<div class="method-box mt-3">{% if wc.rosi is not none and wc.rosi > 0 %}<b>Recommendation:</b> the proposed control is cost-justified – each €1 spent is expected to avoid €{{ '%.2f'|format(wc.rosi + 1) }} of loss.{% elif wc.rosi is not none %}<b>Recommendation:</b> the control costs more than the loss it avoids on average. Consider a cheaper control, risk transfer (cyber insurance / contractual indemnity) or formal acceptance, unless tail-risk (P95) reduction justifies it.{% endif %}
+{% if wc.prob_exceed_appetite is defined %} Probability of exceeding appetite falls from {{ '%.0f'|format(q.results.prob_exceed_appetite*100) }}% to {{ '%.0f'|format(wc.prob_exceed_appetite*100) }}%.{% endif %}</div>
+</div></div>
+{% endif %}
+<div class="card"><div class="card-header">Inputs</div><div class="card-body"><div class="row small">{% for name, label, d, h in fields %}<div class="col-md-4 mb-1">{{ label }}: <b>{{ q.inputs[name]|num(1) if q.inputs[name] < 100 else q.inputs[name]|num }}</b></div>{% endfor %}</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const ex = {{ q.results.exceedance|tojson }}, exC = {{ (q.results.with_control.exceedance if q.results.with_control else [])|tojson }}, appetite = {{ q.inputs.risk_appetite or 0 }};
+const ds = [{label:'Current', data:ex.map(p=>({x:p.x,y:p.p*100})), borderColor:'#b91c1c', pointRadius:0, tension:.2}];
+if (exC.length) ds.push({label:'With proposed control', data:exC.map(p=>({x:p.x,y:p.p*100})), borderColor:'#16a34a', pointRadius:0, tension:.2});
+if (appetite) { const maxY = 100; ds.push({label:'Risk appetite', data:[{x:appetite,y:0},{x:appetite,y:maxY}], borderColor:'#64748b', borderDash:[6,4], pointRadius:0}); }
+new Chart(lec, {type:'line', data:{datasets:ds}, options:{parsing:false, scales:{x:{type:'linear', ticks:{callback:v=>eur(v)}, title:{display:true,text:'Annual loss'}}, y:{min:0,max:100, title:{display:true,text:'Probability of exceeding (%)'}}}, plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toFixed(1)+'% > '+eur(c.parsed.x)}}}}});
+const h = {{ q.results.histogram|tojson }};
+new Chart(hist, {type:'bar', data:{labels:h.labels.map(eur), datasets:[{label:'Simulated years', data:h.counts, backgroundColor:'#2563eb'}]}, options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{maxRotation:60, font:{size:9}}}}}});
+</script>
+{% endblock %}

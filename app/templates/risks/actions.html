@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Mitigation Plan{% endblock %}
+{% from "_macros.html" import level_badge, status_badge, csrf with context %}
+{% block content %}
+<div class="topbar"><div><h1>Mitigation Plan</h1><div class="small-muted">Remediation actions across all vendors</div></div></div>
+<div class="mb-3">{% for k, l in [('open','Open'),('overdue','Overdue'),('Completed','Completed'),('','All')] %}<a href="{{ url_for('risks.actions', status=k) }}" class="btn btn-sm {{ 'btn-primary' if (request.args.status or '') == k else 'btn-outline-secondary' }} me-1">{{ l }}</a>{% endfor %}</div>
+<div class="card"><table class="table align-middle mb-0"><thead><tr><th>Vendor</th><th>Risk</th><th>Level</th><th>Action</th><th>Owner</th><th>Due</th><th>Cost</th><th>Status</th></tr></thead><tbody>
+{% for a in actions %}<tr><td class="small"><a href="{{ url_for('vendors.detail', vid=a.risk.vendor_id) }}">{{ a.risk.vendor.name }}</a></td>
+  <td class="small"><a href="{{ url_for('risks.detail', rid=a.risk_id) }}">R-{{ a.risk_id }}</a> {{ a.risk.title }}</td><td>{{ level_badge(a.risk.level) }}</td>
+  <td class="small">{{ a.title }}</td><td class="small">{{ a.owner or '-' }}</td><td class="small {{ 'text-danger fw-semibold' if a.overdue }}">{{ a.due_date|dt }}</td><td class="small">{{ a.cost_estimate|eur if a.cost_estimate else '-' }}</td>
+  <td>{% if current_user.can_edit %}<form method="post" action="{{ url_for('risks.action_status', act_id=a.id) }}">{{ csrf() }}<select name="status" class="form-select form-select-sm" onchange="this.form.submit()" style="width:125px">{% for s in A.STATUSES %}<option {{ 'selected' if a.status == s }}>{{ s }}</option>{% endfor %}</select></form>{% else %}{{ status_badge(a.status) }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="text-center text-muted py-4">No actions.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

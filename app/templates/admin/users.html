@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Users{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% block content %}
+<div class="topbar"><div><h1>User Management</h1><div class="small-muted">Role-based access: admin (full + users), analyst (create/edit), viewer (read-only)</div></div></div>
+<div class="row g-3"><div class="col-lg-8"><div class="card"><table class="table align-middle mb-0"><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Active</th><th>Reset password</th><th></th></tr></thead><tbody>
+{% for u in users %}<tr><form method="post" action="{{ url_for('admin.update_user', uid=u.id) }}">{{ csrf() }}
+  <td><b>{{ u.username }}</b><div class="small-muted">{{ u.full_name }}</div></td><td class="small">{{ u.email }}</td>
+  <td><select name="role" class="form-select form-select-sm">{% for r in roles %}<option {{ 'selected' if u.role == r }}>{{ r }}</option>{% endfor %}</select></td>
+  <td><input type="checkbox" class="form-check-input" name="active" {{ 'checked' if u.active }}></td>
+  <td><input type="password" name="password" class="form-control form-control-sm" placeholder="New password"></td>
+  <td><button class="btn btn-sm btn-outline-primary">Save</button></td></form></tr>
+{% endfor %}</tbody></table></div></div>
+<div class="col-lg-4"><div class="card"><div class="card-header">Add user</div><div class="card-body"><form method="post">{{ csrf() }}
+  <input name="username" class="form-control form-control-sm mb-2" placeholder="Username" required>
+  <input name="full_name" class="form-control form-control-sm mb-2" placeholder="Full name">
+  <input name="email" type="email" class="form-control form-control-sm mb-2" placeholder="Email">
+  <select name="role" class="form-select form-select-sm mb-2">{% for r in roles %}<option {{ 'selected' if r == 'analyst' }}>{{ r }}</option>{% endfor %}</select>
+  <input name="password" type="password" class="form-control form-control-sm mb-2" placeholder="Password (min 8)" required>
+  <button class="btn btn-primary btn-sm">Create user</button></form></div></div></div></div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}New FAIR analysis{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% block content %}
+<div class="topbar"><div><h1>FAIR quantitative analysis</h1><div class="small-muted">{{ v.name }} · inputs pre-populated from BIA and control effectiveness – adjust with calibrated estimates</div></div></div>
+<form method="post">{{ csrf() }}
+<div class="row g-3"><div class="col-lg-8">
+<div class="card mb-3"><div class="card-body"><label class="form-label fw-semibold small">Loss scenario</label><input name="scenario" class="form-control" value="{{ scenario }}"></div></div>
+{% set groups = [('Loss event frequency', ['tef_min','tef_ml','tef_max','vuln_min','vuln_ml','vuln_max']), ('Loss magnitude', ['pl_min','pl_ml','pl_max','sl_prob','sl_min','sl_ml','sl_max']), ('Decision support', ['risk_appetite','control_reduction','control_cost'])] %}
+{% set meta = {} %}{% for name, label, default, help in fields %}{% set _ = meta.update({name: (label, help)}) %}{% endfor %}
+{% for title, names in groups %}
+<div class="card mb-3"><div class="card-header">{{ title }}</div><div class="card-body"><div class="row g-3">
+  {% for n in names %}<div class="col-md-4"><label class="form-label small fw-semibold">{{ meta[n][0] }}</label><input name="{{ n }}" class="form-control form-control-sm" value="{{ values[n] }}" type="number" step="any" min="0">{% if meta[n][1] %}<div class="small-muted">{{ meta[n][1] }}</div>{% endif %}</div>{% endfor %}
+</div></div></div>
+{% endfor %}
+<button class="btn btn-primary"><i class="bi bi-play-fill"></i> Run Monte Carlo simulation</button>
+</div>
+<div class="col-lg-4"><div class="card"><div class="card-header">How it works</div><div class="card-body method-box m-3">
+<p><b>FAIR</b> (Factor Analysis of Information Risk) decomposes risk into <i>frequency</i> and <i>magnitude</i>.</p>
+<p>LEF = TEF × Vulnerability. Each year's number of loss events ~ Poisson(LEF). Each event costs Primary loss + (with probability p) Secondary loss.</p>
+<p>All ranges use a modified PERT distribution (min / most likely / max). The simulation runs {{ config.FAIR_ITERATIONS|num }} simulated years.</p>
+<p class="mb-0"><b>ROSI</b> = (ALE reduction − control cost) ÷ control cost. A positive ROSI supports investing in the proposed control.</p>
+</div></div></div></div>
+</form>
+{% endblock %}

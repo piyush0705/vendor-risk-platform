@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% block title %}Business Impact Assessment{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% macro rating(name, label, help) %}
+<div class="col-md-6 col-lg-3"><label class="form-label small fw-semibold">{{ label }}</label>
+  <select name="{{ name }}" class="form-select form-select-sm">
+    {% for n, t in [(1,'1 - Negligible'),(2,'2 - Minor'),(3,'3 - Moderate'),(4,'4 - Major'),(5,'5 - Severe')] %}<option value="{{ n }}" {{ 'selected' if b[name] == n }}>{{ t }}</option>{% endfor %}
+  </select><div class="small-muted">{{ help }}</div></div>
+{% endmacro %}
+{% block content %}
+<div class="topbar"><div><h1>Business Impact Assessment</h1><div class="small-muted">{{ v.name }} · determines inherent risk and vendor tier</div></div></div>
+<form method="post">{{ csrf() }}
+<div class="row g-3">
+<div class="col-lg-8">
+  <div class="card mb-3"><div class="card-header">1. Data exposure</div><div class="card-body">
+    <label class="form-label fw-semibold small">Types of our data the vendor will store, process or access</label>
+    <div class="row">{% for key, label, w in BIA.DATA_TYPES %}
+      <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="data_types" value="{{ key }}" id="dt_{{ key }}" {{ 'checked' if key in (b.data_types or []) }}><label class="form-check-label" for="dt_{{ key }}">{{ label }}</label></div></div>
+    {% endfor %}</div>
+    <div class="row mt-3 g-3">
+      <div class="col-md-6"><label class="form-label fw-semibold small">Volume of records</label><select name="data_volume" class="form-select form-select-sm">{% for n, t in BIA.VOLUME_BANDS %}<option value="{{ n }}" {{ 'selected' if b.data_volume == n }}>{{ t }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label fw-semibold small">Access to our environment</label><select name="access_level" class="form-select form-select-sm">{% for n, t in BIA.ACCESS_LEVELS %}<option value="{{ n }}" {{ 'selected' if b.access_level == n }}>{{ t }}</option>{% endfor %}</select></div>
+    </div>
+  </div></div>
+  <div class="card mb-3"><div class="card-header">2. Impact if the vendor is compromised or unavailable</div><div class="card-body"><div class="row g-3">
+    {{ rating('confidentiality_impact', 'Confidentiality', 'Unauthorised disclosure of data') }}
+    {{ rating('integrity_impact', 'Integrity', 'Unauthorised modification') }}
+    {{ rating('availability_impact', 'Availability', 'Loss of the service') }}
+    {{ rating('financial_impact', 'Financial', 'Direct monetary loss') }}
+    {{ rating('operational_impact', 'Operational', 'Disruption to business processes') }}
+    {{ rating('regulatory_impact', 'Regulatory / legal', 'GDPR, NIS2, DORA, contractual') }}
+    {{ rating('reputational_impact', 'Reputational', 'Customer / media impact') }}
+  </div></div></div>
+  <div class="card mb-3"><div class="card-header">3. Service criticality</div><div class="card-body"><div class="row g-3">
+    <div class="col-md-6"><div class="form-check form-switch mt-4"><input class="form-check-input" type="checkbox" name="supports_critical_function" id="crit" {{ 'checked' if b.supports_critical_function }}><label class="form-check-label" for="crit">Supports a critical or important business function (DORA / NIS2)</label></div></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Substitutability</label><select name="substitutability" class="form-select form-select-sm">{% for n, t in [(1,'1 - Easily replaced (days)'),(2,'2 - Replaceable within weeks'),(3,'3 - Replaceable within 1-3 months'),(4,'4 - Difficult (3-12 months)'),(5,'5 - No viable alternative')] %}<option value="{{ n }}" {{ 'selected' if b.substitutability == n }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Recovery time objective (hours)</label><input type="number" min="0" name="rto_hours" class="form-control form-control-sm" value="{{ b.rto_hours if b.rto_hours is not none else 72 }}"></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Estimated cost of outage per day (EUR)</label><input name="estimated_outage_cost_per_day" class="form-control form-control-sm" value="{{ b.estimated_outage_cost_per_day or 0 }}"></div>
+    <div class="col-12"><label class="form-label small fw-semibold">Notes / rationale</label><textarea name="notes" class="form-control" rows="2">{{ b.notes or '' }}</textarea></div>
+  </div></div></div>
+  <button class="btn btn-primary">Save BIA &amp; calculate inherent risk</button>
+  <a href="{{ url_for('vendors.detail', vid=v.id) }}" class="btn btn-link">Cancel</a>
+</div>
+<div class="col-lg-4"><div class="card"><div class="card-header">Methodology</div><div class="card-body method-box">
+  <p><b>Inherent risk (0-100)</b> = 30% data exposure + 20% access + 30% business impact + 20% service criticality.</p>
+  <ul class="ps-3 mb-2"><li><b>Data exposure</b>: most sensitive data type, volume and breadth.</li>
+  <li><b>Business impact</b>: blend of the mean and maximum impact rating, so one severe impact is not averaged away.</li>
+  <li><b>Criticality</b>: substitutability, RTO and critical-function flag.</li></ul>
+  <p class="mb-1"><b>Tiering</b>: ≥65 Tier 1 · ≥45 Tier 2 · ≥25 Tier 3 · else Tier 4. Vendors supporting a critical function are at least Tier 2.</p>
+  <p class="mb-0"><b>Reassessment cadence</b>: Tier 1 every 6 months, Tier 2 yearly, Tier 3 every 2 years, Tier 4 every 3 years.</p>
+</div></div></div>
+</div></form>
+{% endblock %}

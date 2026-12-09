@@ -1,0 +1,90 @@
+{% extends "base.html" %}{% block title %}{{ a.title }}{% endblock %}
+{% from "_macros.html" import status_badge, scorebar, csrf with context %}
+{% block content %}
+<div class="topbar">
+  <div><h1>{{ a.title }} {{ status_badge(a.status) }}</h1>
+    <div class="small-muted"><a href="{{ url_for('vendors.detail', vid=a.vendor.id) }}">{{ a.vendor.name }}</a> · created {{ a.created_at|dt }} by {{ a.assessor.full_name if a.assessor else 'system' }} · due {{ a.due_date|dt }}
+    {% if a.submitted_at %} · submitted {{ a.submitted_at|dt }} by {{ a.submitted_by }}{% endif %}{% if a.reviewed_at %} · reviewed {{ a.reviewed_at|dt }}{% endif %}</div></div>
+  {% if current_user.can_edit %}
+  <div class="d-flex gap-2 no-print">
+    {% if a.status in ('Draft', 'Sent to Vendor') %}
+      <a href="{{ url_for('assessments.fill', aid=a.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil-square"></i> Complete internally</a>
+      {% if a.status == 'Draft' %}<form method="post" action="{{ url_for('assessments.send', aid=a.id) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-primary"><i class="bi bi-send"></i> Send to vendor</button></form>{% endif %}
+    {% endif %}
+    <form method="post" action="{{ url_for('assessments.delete', aid=a.id) }}" data-confirm="Delete this assessment? Generated risks remain in the register.">{{ csrf() }}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+  </div>{% endif %}
+</div>
+
+{% if a.status in ('Draft', 'Sent to Vendor') %}
+<div class="card mb-3"><div class="card-body">
+  <h6><i class="bi bi-link-45deg"></i> Secure vendor portal link</h6>
+  <p class="small text-muted mb-2">Send this unique link to {{ a.vendor.contact_name or 'the vendor contact' }}. The vendor can complete the questionnaire without an account; the token is unguessable and stops working after submission.</p>
+  <div class="input-group input-group-sm"><input id="portalUrl" class="form-control" value="{{ portal_url }}" readonly><button class="btn btn-outline-secondary" type="button" data-copy="#portalUrl"><i class="bi bi-clipboard"></i> Copy</button><a class="btn btn-outline-secondary" href="{{ portal_url }}" target="_blank">Open</a></div>
+  <div class="small-muted mt-2">Progress: {{ a.answered or 0 }} / {{ grouped|sum(attribute=2, start=[])|length }} controls answered.</div>
+</div></div>
+{% endif %}
+
+{% if a.status in ('Submitted', 'Reviewed') %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Control effectiveness</div><div class="value">{{ a.control_effectiveness|num }}%</div>{{ scorebar(a.control_effectiveness, invert=True) }}</div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Control gaps</div><div class="value">{{ gaps|length }}</div><div class="small-muted">{{ gaps|selectattr('1.answer', 'equalto', 'no')|list|length }} not implemented · {{ gaps|selectattr('1.answer', 'equalto', 'partial')|list|length }} partial</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Evidence verified</div><div class="value">{{ a.responses|selectattr('verified')|list|length }}</div><div class="small-muted">of {{ a.responses|length }} responses</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Vendor residual risk</div><div class="value">{{ a.vendor.residual_risk|num }}</div><div><span class="badge badge-{{ a.vendor.risk_rating or 'Unrated' }}">{{ a.vendor.risk_rating or 'Unrated' }}</span></div></div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Control effectiveness by domain</div><div class="card-body"><div class="chart-box" style="height:320px"><canvas id="domainRadar"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Framework alignment</div><div class="card-body">
+    {% for fw, pct in (a.framework_scores or {}).items() %}
+      <div class="mb-3"><div class="d-flex justify-content-between small"><b>{{ FRAMEWORKS[fw].name }}</b><span class="small-muted">{{ FRAMEWORKS[fw].description[:70] }}…</span></div>{{ scorebar(pct, invert=True) }}</div>
+    {% endfor %}
+    <div class="method-box">Alignment % is the weighted control-effectiveness of the questionnaire items mapped to each framework. It indicates alignment, not certification.</div>
+  </div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-header">Control gaps &amp; recommended remediation</div>
+<table class="table align-middle mb-0"><thead><tr><th>Control</th><th>Gap</th><th>Status</th><th>Weight</th><th>Vendor comment</th><th>Recommendation</th></tr></thead><tbody>
+{% for c, r in gaps %}<tr><td><span class="badge text-bg-light border">{{ c.id }}</span></td><td class="small fw-semibold">{{ c.risk_title }}</td>
+  <td><span class="badge text-bg-{{ 'danger' if r.answer == 'no' else 'warning' }}">{{ 'Not implemented' if r.answer == 'no' else 'Partial' }}</span></td>
+  <td>{{ '★' * c.weight }}</td><td class="small">{{ r.comment or '' }}</td><td class="small">{{ c.recommendation }}</td></tr>
+{% else %}<tr><td colspan="6" class="text-success text-center py-3">No control gaps identified.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+{% if a.responses %}
+<form method="post" action="{{ url_for('assessments.review', aid=a.id) }}">{{ csrf() }}
+<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center">
+  <span>Responses {% if a.status in ('Submitted','Reviewed') and current_user.can_edit %}<span class="small-muted fw-normal">– analyst review: verify evidence and override answers where evidence does not support the vendor's claim</span>{% endif %}</span>
+</div>
+<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Control</th><th style="width:38%">Question</th><th>Answer</th><th>Evidence</th><th>Comment</th>{% if a.status in ('Submitted','Reviewed') and current_user.can_edit %}<th>Verified</th><th>Override</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for code, dname, controls in grouped %}
+    <tr class="table-light"><td colspan="7" class="fw-semibold small">{{ dname }}{% if a.domain_scores and a.domain_scores.get(code) is not none %} – {{ a.domain_scores[code]|num }}%{% endif %}</td></tr>
+    {% for c in controls %}{% set r = rmap.get(c.id) %}
+    <tr><td><span class="badge text-bg-light border">{{ c.id }}</span></td><td class="small">{{ c.question }}</td>
+      <td>{% if r and r.answer %}<span class="badge text-bg-{{ {'yes':'success','partial':'warning','no':'danger','na':'secondary'}[r.answer] }}">{{ r.answer|upper }}</span>{% else %}<span class="text-muted small">–</span>{% endif %}</td>
+      <td class="small">{{ r.evidence if r and r.evidence else '' }}</td><td class="small">{{ r.comment if r and r.comment else '' }}</td>
+      {% if a.status in ('Submitted','Reviewed') and current_user.can_edit and r %}
+      <td><input type="checkbox" class="form-check-input" name="verified_{{ c.id }}" {{ 'checked' if r.verified }}></td>
+      <td><select name="override_{{ c.id }}" class="form-select form-select-sm" style="width:95px"><option value="">–</option>{% for o in ['yes','partial','no','na'] %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></td>
+      {% elif a.status in ('Submitted','Reviewed') and current_user.can_edit %}<td></td><td></td>{% endif %}
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody></table></div>
+{% if a.status in ('Submitted','Reviewed') and current_user.can_edit %}
+<div class="card-body border-top">
+  <label class="form-label small fw-semibold">Reviewer notes</label><textarea name="reviewer_notes" class="form-control mb-2" rows="2">{{ a.reviewer_notes or '' }}</textarea>
+  <button class="btn btn-success"><i class="bi bi-check2-circle"></i> {{ 'Update review' if a.status == 'Reviewed' else 'Complete review' }} &amp; rescore</button>
+</div>{% elif a.reviewer_notes %}<div class="card-body border-top small"><b>Reviewer notes:</b> {{ a.reviewer_notes }}</div>{% endif %}
+</div></form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if a.domain_scores and a.status in ('Submitted', 'Reviewed') %}
+<script>
+const ds = {{ a.domain_scores|tojson }}, names = {{ DOMAINS|tojson }};
+new Chart(domainRadar, {type:'radar', data:{labels:Object.keys(ds).map(k=>names[k]), datasets:[{label:'Control effectiveness %', data:Object.values(ds), backgroundColor:'rgba(37,99,235,.2)', borderColor:'#2563eb', pointBackgroundColor:Object.values(ds).map(v=>v>=75?'#16a34a':v>=50?'#ca8a04':'#b91c1c')}]}, options:{scales:{r:{min:0,max:100,pointLabels:{font:{size:9}}}}}});
+</script>
+{% endif %}
+{% endblock %}

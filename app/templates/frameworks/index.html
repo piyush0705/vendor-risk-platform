@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}Control Frameworks{% endblock %}
+{% from "_macros.html" import scorebar with context %}
+{% block content %}
+<div class="topbar"><div><h1>Control Library &amp; Framework Mapping</h1><div class="small-muted">{{ n_controls }} third-party security controls across {{ DOMAINS|length }} domains, mapped to {{ FRAMEWORKS|length }} frameworks</div></div></div>
+<div class="row g-3 mb-3">
+{% for key, fw in FRAMEWORKS.items() %}
+  <div class="col"><a href="{{ url_for('frameworks.index', fw=key) }}" class="text-decoration-none"><div class="card kpi h-100 {{ 'border border-primary' if selected == key }}">
+    <div class="fw-bold" style="color:#0f2747">{{ fw.name }}</div><div class="small-muted">{{ coverage[key].controls }} controls · {{ coverage[key].references|length }} references</div></div></a></div>
+{% endfor %}
+</div>
+{% if vendors %}
+<div class="card mb-3"><div class="card-header">Vendor alignment by framework (latest assessment)</div><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Vendor</th>{% for key, fw in FRAMEWORKS.items() %}<th>{{ fw.name }}</th>{% endfor %}</tr></thead><tbody>
+  {% for v in vendors %}{% set fs = v.latest_assessment.framework_scores or {} %}<tr><td><a href="{{ url_for('assessments.view', aid=v.latest_assessment.id) }}">{{ v.name }}</a></td>{% for key in FRAMEWORKS %}<td>{{ scorebar(fs.get(key), invert=True) }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+{% if selected %}<div class="alert alert-primary small">Showing controls mapped to <b>{{ FRAMEWORKS[selected].name }}</b>: {{ FRAMEWORKS[selected].description }} <a href="{{ url_for('frameworks.index') }}">Show all</a></div>{% endif %}
+{% for code, dname, controls in grouped %}
+{% set shown = controls|selectattr('mappings.' ~ selected, 'defined')|list if selected else controls %}
+{% if shown %}
+<div class="card mb-3"><div class="card-header">{{ code }} · {{ dname }}</div><table class="table table-sm mb-0"><thead><tr><th style="width:7%">ID</th><th style="width:40%">Control question</th><th style="width:6%">Weight</th><th>Framework mappings</th></tr></thead><tbody>
+{% for c in shown %}<tr><td><span class="badge text-bg-light border">{{ c.id }}</span></td><td class="small">{{ c.question }}</td><td>{{ '★' * c.weight }}</td>
+<td>{% for fw, refs in c.mappings.items() %}<span class="map-chip" {% if selected == fw %}style="background:#2563eb;color:#fff"{% endif %}>{{ FRAMEWORKS[fw].name }}: {{ refs|join(', ') }}</span>{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% block title %}{{ a.title }}{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% block content %}
+{% if portal %}
+<div class="portal-header"><div class="container"><h4 class="mb-0"><i class="bi bi-shield-lock"></i> Supplier Security Questionnaire</h4>
+<div class="small" style="color:#bcd">Requested by {{ ORG }} · for {{ a.vendor.name }} · due {{ a.due_date|dt }}</div></div></div>
+<div class="container pb-5">
+<div class="alert alert-info small">Please answer each question and, where possible, reference supporting evidence (policy name, certificate, report, URL). Answers marked <b>Yes</b> without evidence receive reduced assurance. Your progress is saved each time you click <i>Save progress</i>.</div>
+{% else %}
+<div class="topbar"><div><h1>{{ a.title }}</h1><div class="small-muted">{{ a.vendor.name }} · internal completion by analyst</div></div>
+<a href="{{ url_for('assessments.view', aid=a.id) }}" class="btn btn-sm btn-outline-secondary">Back</a></div>
+{% endif %}
+<form method="post">{{ csrf() }}
+{% set total = namespace(n=0) %}
+{% for code, dname, controls in grouped %}
+<div class="card mb-3"><div class="card-header d-flex justify-content-between"><span>{{ loop.index }}. {{ dname }}</span><span class="small-muted">{{ controls|length }} controls</span></div>
+<div class="card-body">
+{% for c in controls %}{% set r = rmap.get(c.id) %}
+  <div class="question-card ans-{{ r.answer if r else '' }} ps-3 mb-3 pb-2 border-bottom">
+    <div class="d-flex justify-content-between"><div><span class="badge text-bg-light border">{{ c.id }}</span> <b>{{ c.question }}</b>
+      {% if c.weight == 3 %}<span class="badge text-bg-danger-subtle text-danger-emphasis border">Key control</span>{% endif %}</div></div>
+    <div class="small-muted mb-1"><i class="bi bi-info-circle"></i> Evidence: {{ c.guidance }}</div>
+    {% if not portal %}<div class="mb-1">{% for fw, refs in c.mappings.items() %}<span class="map-chip">{{ FRAMEWORKS[fw].name }}: {{ refs|join(', ') }}</span>{% endfor %}</div>{% endif %}
+    <div class="row g-2 align-items-start">
+      <div class="col-lg-5">{% for val, label in choices %}
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="answer_{{ c.id }}" id="{{ c.id }}_{{ val }}" value="{{ val }}" {{ 'checked' if r and r.answer == val }}>
+        <label class="form-check-label small" for="{{ c.id }}_{{ val }}">{{ label.split(' - ')[0] if ' - ' in label else label.split(' /')[0] }}</label></div>{% endfor %}</div>
+      <div class="col-lg-3"><input name="evidence_{{ c.id }}" class="form-control form-control-sm" placeholder="Evidence reference" value="{{ r.evidence if r and r.evidence else '' }}"></div>
+      <div class="col-lg-4"><input name="comment_{{ c.id }}" class="form-control form-control-sm" placeholder="Comments / compensating controls" value="{{ r.comment if r and r.comment else '' }}"></div>
+    </div>
+  </div>
+{% endfor %}
+</div></div>
+{% endfor %}
+<div class="card sticky-bottom"><div class="card-body d-flex gap-2 align-items-center">
+  {% if portal %}<input name="respondent" class="form-control form-control-sm w-25" placeholder="Your name and role" required>{% endif %}
+  <button name="action" value="save" class="btn btn-outline-primary" formnovalidate>Save progress</button>
+  <button name="action" value="submit" class="btn btn-success" onclick="return confirm('Submit the questionnaire? Answers can no longer be changed afterwards.')">Submit assessment</button>
+  <span class="small-muted ms-auto">All questions must be answered before submission.</span>
+</div></div>
+</form>
+{% if portal %}</div>{% endif %}
+{% endblock %}

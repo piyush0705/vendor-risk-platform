@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}Risk Register{% endblock %}
+{% from "_macros.html" import level_badge, status_badge, heatmap with context %}
+{% block content %}
+<div class="topbar"><div><h1>Third-Party Risk Register</h1><div class="small-muted">{{ risks|length }} risks shown{% if not request.args.all and not request.args.status %} (excluding closed){% endif %}</div></div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('reports.register_excel') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    {% if current_user.can_edit %}<a href="{{ url_for('risks.new') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Add risk</a>{% endif %}</div></div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Inherent risk heat map</div><div class="card-body">{{ heatmap(matrix, url_for('risks.index', vendor=request.args.vendor or '', status=request.args.status or '')) }}</div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Residual risk heat map (after treatment)</div><div class="card-body">{{ heatmap(residual_matrix) }}</div></div></div>
+</div>
+<div class="card mb-3"><div class="card-body py-2"><form class="row g-2">
+  <div class="col-md-2"><input name="q" class="form-control form-control-sm" placeholder="Search" value="{{ request.args.q }}"></div>
+  <div class="col-md-2"><select name="vendor" class="form-select form-select-sm"><option value="">All vendors</option>{% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if request.args.vendor == v.id|string }}>{{ v.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="level" class="form-select form-select-sm"><option value="">Any level</option>{% for l in ['Critical','High','Medium','Low'] %}<option {{ 'selected' if request.args.level == l }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="status" class="form-select form-select-sm"><option value="">Open statuses</option>{% for s in statuses %}<option {{ 'selected' if request.args.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="category" class="form-select form-select-sm"><option value="">Any category</option>{% for c in categories %}<option {{ 'selected' if request.args.category == c }}>{{ c }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="overdue" value="1" id="od" {{ 'checked' if request.args.overdue }}><label class="form-check-label small" for="od">Overdue</label></div></div>
+  <div class="col-md-1"><button class="btn btn-sm btn-outline-secondary w-100">Filter</button></div>
+</form></div></div>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+<thead><tr><th>ID</th><th>Vendor</th><th>Risk</th><th>Category</th><th>L×I</th><th>Inherent</th><th>Residual</th><th>Treatment</th><th>Status</th><th>Owner</th><th>Actions</th><th>Due</th></tr></thead><tbody>
+{% for r in risks %}
+<tr><td class="small">R-{{ r.id }}</td><td class="small"><a href="{{ url_for('vendors.detail', vid=r.vendor_id) }}">{{ r.vendor.name }}</a></td>
+  <td><a href="{{ url_for('risks.detail', rid=r.id) }}">{{ r.title }}</a><div class="small-muted">{{ r.source }}{% if r.control_id %} · {{ r.control_id }}{% endif %}</div></td>
+  <td class="small">{{ r.category }}</td><td>{{ r.likelihood }}×{{ r.impact }}</td><td>{{ level_badge(r.level) }}</td><td>{{ level_badge(r.residual_level) }}</td>
+  <td class="small">{{ r.treatment }}</td><td>{{ status_badge(r.status) }}</td><td class="small">{{ r.owner or '-' }}</td>
+  <td style="width:80px"><div class="progress" style="height:6px" title="{{ r.progress }}%"><div class="progress-bar bg-success" style="width:{{ r.progress }}%"></div></div><div class="small-muted">{{ r.actions|length }} action(s)</div></td>
+  <td class="small {{ 'text-danger fw-semibold' if r.overdue }}">{{ r.due_date|dt }}</td></tr>
+{% else %}<tr><td colspan="12" class="text-center text-muted py-4">No risks match the filters.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

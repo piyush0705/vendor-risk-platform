@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}{{ 'Edit' if v.id else 'Onboard' }} vendor{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% block content %}
+<div class="topbar"><h1>{{ 'Edit ' ~ v.name if v.id else 'Onboard new vendor' }}</h1></div>
+<form method="post" class="card"><div class="card-body">{{ csrf() }}
+  <h6 class="text-primary">Vendor details</h6>
+  <div class="row g-3 mb-3">
+    <div class="col-md-4"><label class="form-label">Vendor name *</label><input name="name" class="form-control" value="{{ v.name or '' }}" required></div>
+    <div class="col-md-4"><label class="form-label">Legal entity name</label><input name="legal_name" class="form-control" value="{{ v.legal_name or '' }}"></div>
+    <div class="col-md-4"><label class="form-label">Country of incorporation</label><input name="country" class="form-control" value="{{ v.country or '' }}"></div>
+    <div class="col-md-4"><label class="form-label">Service type</label><select name="service_type" class="form-select">{% for t in types %}<option {{ 'selected' if v.service_type == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">Website</label><input name="website" class="form-control" value="{{ v.website or '' }}" placeholder="https://"></div>
+    <div class="col-md-4"><label class="form-label">Primary internet domain</label><input name="domain" class="form-control" value="{{ v.domain or '' }}" placeholder="vendor.com (used for monitoring)"></div>
+    <div class="col-12"><label class="form-label">Description of services provided</label><textarea name="service_description" rows="2" class="form-control">{{ v.service_description or '' }}</textarea></div>
+  </div>
+  <h6 class="text-primary">Relationship &amp; contract</h6>
+  <div class="row g-3 mb-3">
+    <div class="col-md-3"><label class="form-label">Status</label><select name="status" class="form-select">{% for s in statuses %}<option {{ 'selected' if v.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">Internal business owner</label><input name="business_owner" class="form-control" value="{{ v.business_owner or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Vendor security contact</label><input name="contact_name" class="form-control" value="{{ v.contact_name or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Contact email</label><input type="email" name="contact_email" class="form-control" value="{{ v.contact_email or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Contract start</label><input type="date" name="contract_start" class="form-control" value="{{ v.contract_start or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Contract end</label><input type="date" name="contract_end" class="form-control" value="{{ v.contract_end or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Annual spend (EUR)</label><input name="annual_spend" class="form-control" value="{{ v.annual_spend or 0 }}"></div>
+  </div>
+  <button class="btn btn-primary">{{ 'Save changes' if v.id else 'Create vendor & continue to BIA' }}</button>
+  <a href="{{ url_for('vendors.detail', vid=v.id) if v.id else url_for('vendors.index') }}" class="btn btn-link">Cancel</a>
+</div></form>
+{% endblock %}

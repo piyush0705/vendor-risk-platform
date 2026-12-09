@@ -1,0 +1,47 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro rating_badge(r) -%}
+<span class="badge badge-{{ r or 'Unrated' }}">{{ r or 'Unrated' }}</span>
+{%- endmacro %}
+
+{% macro level_badge(l) -%}<span class="badge badge-{{ l }}">{{ l }}</span>{%- endmacro %}
+
+{% macro tier_badge(t) -%}
+{% if t %}<span class="tier tier-{{ t }}" title="{{ TIER_LABELS[t] }}">Tier {{ t }}</span>{% else %}<span class="text-muted small">-</span>{% endif %}
+{%- endmacro %}
+
+{% macro status_badge(s) -%}
+{% set colours = {'Open':'danger','In Treatment':'primary','Accepted':'warning','Transferred':'info','Closed':'secondary',
+  'Draft':'secondary','Sent to Vendor':'info','Submitted':'primary','Reviewed':'success',
+  'Not Started':'secondary','In Progress':'primary','Completed':'success','Blocked':'danger',
+  'Onboarding':'info','Active':'success','Under Review':'warning','Suspended':'danger','Offboarded':'secondary'} %}
+<span class="badge text-bg-{{ colours.get(s, 'secondary') }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro scorebar(v, invert=False) -%}
+{% if v is none %}<span class="text-muted small">-</span>{% else %}
+{% set pct = v|float %}
+{% if invert %}{% set colour = '#16a34a' if pct >= 75 else ('#ca8a04' if pct >= 50 else ('#ea580c' if pct >= 30 else '#b91c1c')) %}
+{% else %}{% set colour = '#b91c1c' if pct >= 70 else ('#ea580c' if pct >= 50 else ('#ca8a04' if pct >= 30 else '#16a34a')) %}{% endif %}
+<div class="d-flex align-items-center gap-2"><div class="scorebar flex-grow-1"><div style="width:{{ pct }}%;background:{{ colour }}"></div></div><span class="small fw-semibold">{{ '%.0f'|format(pct) }}{% if invert %}%{% endif %}</span></div>
+{% endif %}
+{%- endmacro %}
+
+{% macro heatmap(m, link=None) -%}
+{% set lnames = ['Rare','Unlikely','Possible','Likely','Almost certain'] %}
+{% set inames = ['Negligible','Minor','Moderate','Major','Severe'] %}
+<table class="table table-borderless heatmap mb-0">
+  {% for imp in range(5, 0, -1) %}
+  <tr>
+    <th style="width:5%">{{ imp }}<br>{{ inames[imp-1] }}</th>
+    {% for l in range(1, 6) %}
+      {% set s = imp * l %}{% set lvl = 'Critical' if s >= 20 else ('High' if s >= 12 else ('Medium' if s >= 5 else 'Low')) %}
+      {% set n = m[imp-1][l-1] %}
+      <td class="hm-{{ lvl }} {{ 'empty' if not n }}">{% if n and link %}<a href="{{ link }}&l={{ l }}&i={{ imp }}">{{ n }}</a>{% else %}{{ n or '' }}{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  <tr><th></th>{% for l in range(1, 6) %}<th>{{ l }}<br>{{ lnames[l-1] }}</th>{% endfor %}</tr>
+</table>
+<div class="text-center small-muted">Likelihood &rarr; &nbsp;&nbsp; (Impact &uarr;)</div>
+{%- endmacro %}

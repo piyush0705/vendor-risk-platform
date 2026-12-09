@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}{{ 'Edit risk' if r.id else 'New risk' }}{% endblock %}
+{% from "_macros.html" import csrf with context %}
+{% macro scale(name, value, labels, allow_blank=False) %}
+<select name="{{ name }}" class="form-select form-select-sm">{% if allow_blank %}<option value="0">Same as inherent</option>{% endif %}
+{% for n in range(1, 6) %}<option value="{{ n }}" {{ 'selected' if value == n }}>{{ n }} - {{ labels[n-1] }}</option>{% endfor %}</select>
+{% endmacro %}
+{% block content %}
+{% set L = ['Rare (<5%/yr)','Unlikely (5-20%)','Possible (20-50%)','Likely (50-80%)','Almost certain (>80%)'] %}
+{% set I = ['Negligible','Minor','Moderate','Major','Severe'] %}
+<div class="topbar"><h1>{{ 'Edit risk R-' ~ r.id if r.id else 'Add risk to register' }}</h1></div>
+<form method="post" class="card"><div class="card-body">{{ csrf() }}
+<div class="row g-3">
+  <div class="col-md-4"><label class="form-label small fw-semibold">Vendor *</label>
+    {% if r.id %}<input class="form-control form-control-sm" value="{{ r.vendor.name }}" disabled>{% else %}
+    <select name="vendor_id" class="form-select form-select-sm" required><option value="">Select…</option>{% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if r.vendor_id == v.id }}>{{ v.name }}</option>{% endfor %}</select>{% endif %}</div>
+  <div class="col-md-5"><label class="form-label small fw-semibold">Risk title *</label><input name="title" class="form-control form-control-sm" value="{{ r.title or '' }}" required></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select form-select-sm">{% for c in categories %}<option {{ 'selected' if r.category == c }}>{{ c }}</option>{% endfor %}</select></div>
+  <div class="col-12"><label class="form-label small fw-semibold">Description (cause → event → consequence)</label><textarea name="description" rows="3" class="form-control form-control-sm">{{ r.description or '' }}</textarea></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Inherent likelihood</label>{{ scale('likelihood', r.likelihood, L) }}</div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Inherent impact</label>{{ scale('impact', r.impact, I) }}</div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Residual likelihood (target)</label>{{ scale('residual_likelihood', r.residual_likelihood, L, True) }}</div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Residual impact (target)</label>{{ scale('residual_impact', r.residual_impact, I, True) }}</div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Treatment</label><select name="treatment" class="form-select form-select-sm">{% for t in R.TREATMENTS %}<option {{ 'selected' if r.treatment == t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Status</label><select name="status" class="form-select form-select-sm">{% for s in R.STATUSES %}<option {{ 'selected' if r.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Risk owner</label><input name="owner" class="form-control form-control-sm" value="{{ r.owner or '' }}"></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold">Target date</label><input type="date" name="due_date" class="form-control form-control-sm" value="{{ r.due_date or '' }}"></div>
+  <div class="col-12"><label class="form-label small fw-semibold">Risk acceptance justification <span class="small-muted">(required when treatment is Accept)</span></label><textarea name="acceptance_justification" rows="2" class="form-control form-control-sm">{{ r.acceptance_justification or '' }}</textarea></div>
+</div>
+<div class="mt-3"><button class="btn btn-primary">Save risk</button><a href="{{ url_for('risks.detail', rid=r.id) if r.id else url_for('risks.index') }}" class="btn btn-link">Cancel</a></div>
+</div></form>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}Quantitative Risk (FAIR){% endblock %}
+{% from "_macros.html" import tier_badge with context %}
+{% block content %}
+<div class="topbar"><div><h1>Quantitative Cyber Risk (FAIR)</h1><div class="small-muted">Monte Carlo estimates of annualised loss exposure from third-party scenarios</div></div>
+{% if current_user.can_edit %}<form class="d-flex gap-2" onsubmit="location.href='{{ url_for('quant.index') }}new/'+this.v.value;return false;"><select name="v" class="form-select form-select-sm">{% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-calculator"></i> New analysis</button></form>{% endif %}</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card kpi"><div class="label">Aggregate mean ALE (latest per vendor)</div><div class="value">{{ total|eur }}</div></div></div>
+  <div class="col-md-4"><div class="card kpi"><div class="label">Vendors quantified</div><div class="value">{{ latest|length }}</div></div></div>
+  <div class="col-md-4"><div class="card kpi"><div class="label">Analyses run</div><div class="value">{{ analyses|length }}</div></div></div>
+</div>
+<div class="row g-3 mb-3"><div class="col-12"><div class="card"><div class="card-header">Loss exposure by vendor (latest analysis): mean vs P90</div><div class="card-body"><div class="chart-box" style="height:300px"><canvas id="aleChart"></canvas></div></div></div></div></div>
+<div class="card"><table class="table align-middle mb-0"><thead><tr><th>Vendor</th><th>Scenario</th><th>Mean ALE</th><th>P90</th><th>P95</th><th>P(any loss)</th><th>ROSI</th><th>Run by</th><th>Date</th><th></th></tr></thead><tbody>
+{% for q in analyses %}{% set s = q.results.summary %}{% set wc = q.results.with_control %}
+<tr><td><a href="{{ url_for('vendors.detail', vid=q.vendor_id, tab='quant') }}">{{ q.vendor.name }}</a> {{ tier_badge(q.vendor.tier) }}</td><td class="small">{{ q.scenario }}</td><td class="fw-semibold">{{ s.mean|eur }}</td><td>{{ s.p90|eur }}</td><td>{{ s.p95|eur }}</td><td>{{ '%.0f%%'|format(s.prob_any_loss*100) }}</td>
+  <td>{{ '%.0f%%'|format(wc.rosi*100) if wc and wc.rosi is not none else '-' }}</td><td class="small">{{ q.created_by }}</td><td class="small">{{ q.created_at|dt }}</td><td><a href="{{ url_for('quant.view', qid=q.id) }}" class="btn btn-sm btn-outline-primary">View</a></td></tr>
+{% else %}<tr><td colspan="10" class="text-center text-muted py-4">No analyses yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const L = {{ latest|map(attribute='vendor.name')|list|tojson }};
+const M = {{ latest|map(attribute='results.summary.mean')|list|tojson }};
+const P = {{ latest|map(attribute='results.summary.p90')|list|tojson }};
+new Chart(aleChart, {type:'bar', data:{labels:L, datasets:[{label:'Mean ALE', data:M, backgroundColor:'#2563eb'},{label:'P90', data:P, backgroundColor:'#f97316'}]}, options:{scales:{y:{ticks:{callback:v=>eur(v)}}}, plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+eur(c.raw)}}}}});
+</script>
+{% endblock %}

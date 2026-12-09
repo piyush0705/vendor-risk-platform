@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% block title %}R-{{ r.id }}{% endblock %}
+{% from "_macros.html" import level_badge, status_badge, csrf with context %}
+{% block content %}
+<div class="topbar"><div><h1>R-{{ r.id }} · {{ r.title }}</h1>
+  <div class="small-muted"><a href="{{ url_for('vendors.detail', vid=r.vendor_id) }}">{{ r.vendor.name }}</a> · {{ r.category }} · source: {{ r.source }} · raised {{ r.created_at|dt }}</div></div>
+  {% if current_user.can_edit %}<div class="d-flex gap-2"><a href="{{ url_for('risks.edit', rid=r.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil"></i> Edit / treat</a>
+  <form method="post" action="{{ url_for('risks.delete', rid=r.id) }}" data-confirm="Delete this risk and its actions?">{{ csrf() }}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form></div>{% endif %}
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Inherent</div><div class="value">{{ r.score }} {{ level_badge(r.level) }}</div><div class="small-muted">Likelihood {{ r.likelihood }} × Impact {{ r.impact }}</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Residual (target)</div><div class="value">{{ r.residual_score }} {{ level_badge(r.residual_level) }}</div><div class="small-muted">Likelihood {{ r.residual_likelihood or r.likelihood }} × Impact {{ r.residual_impact or r.impact }}</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Treatment / status</div><div class="value" style="font-size:1.2rem">{{ r.treatment }}</div>{{ status_badge(r.status) }}</div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Owner · target date</div><div class="value" style="font-size:1.1rem">{{ r.owner or '-' }}</div><div class="small {{ 'text-danger fw-semibold' if r.overdue }}">{{ r.due_date|dt }}{{ ' (overdue)' if r.overdue }}</div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5"><div class="card mb-3"><div class="card-header">Description</div><div class="card-body small" style="white-space:pre-line">{{ r.description or 'No description.' }}</div></div>
+    {% if r.acceptance_justification %}<div class="card mb-3"><div class="card-header">Risk acceptance justification</div><div class="card-body small">{{ r.acceptance_justification }}</div></div>{% endif %}
+    {% if control %}<div class="card"><div class="card-header">Related control {{ control.id }}</div><div class="card-body small">
+      <p><b>{{ control.question }}</b></p><p class="mb-2">{{ control.recommendation }}</p>
+      {% for fw, refs in control.mappings.items() %}<span class="map-chip">{{ FRAMEWORKS[fw].name }}: {{ refs|join(', ') }}</span>{% endfor %}</div></div>{% endif %}
+  </div>
+  <div class="col-lg-7"><div class="card"><div class="card-header d-flex justify-content-between">Mitigation actions <span class="small-muted fw-normal">{{ r.progress }}% complete</span></div>
+    <table class="table table-sm align-middle mb-0"><thead><tr><th>Action</th><th>Owner</th><th>Due</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for a in r.actions %}<tr><td class="small">{{ a.title }}{% if a.description and a.description != a.title %}<div class="small-muted">{{ a.description }}</div>{% endif %}</td><td class="small">{{ a.owner or '-' }}</td>
+      <td class="small {{ 'text-danger fw-semibold' if a.overdue }}">{{ a.due_date|dt }}</td><td class="small">{{ a.cost_estimate|eur if a.cost_estimate else '-' }}</td>
+      <td>{% if current_user.can_edit %}<form method="post" action="{{ url_for('risks.action_status', act_id=a.id) }}">{{ csrf() }}<select name="status" class="form-select form-select-sm" onchange="this.form.submit()" style="width:125px">{% for s in A.STATUSES %}<option {{ 'selected' if a.status == s }}>{{ s }}</option>{% endfor %}</select></form>{% else %}{{ status_badge(a.status) }}{% endif %}</td>
+      <td>{% if current_user.can_edit %}<form method="post" action="{{ url_for('risks.delete_action', act_id=a.id) }}" data-confirm="Delete action?">{{ csrf() }}<button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="small text-muted">No actions defined.</td></tr>{% endfor %}</tbody></table>
+    {% if current_user.can_edit %}
+    <form method="post" action="{{ url_for('risks.add_action', rid=r.id) }}" class="row g-2 p-2 border-top">{{ csrf() }}
+      <div class="col-md-5"><input name="title" class="form-control form-control-sm" placeholder="New action" required></div>
+      <div class="col-md-3"><input name="owner" class="form-control form-control-sm" placeholder="Owner"></div>
+      <div class="col-md-2"><input type="date" name="due_date" class="form-control form-control-sm"></div>
+      <div class="col-md-2"><input name="cost_estimate" class="form-control form-control-sm" placeholder="Cost €"></div>
+      <div class="col-md-10"><input name="description" class="form-control form-control-sm" placeholder="Details (optional)"></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Add</button></div>
+    </form>{% endif %}
+  </div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}
+{% from "_macros.html" import rating_badge, tier_badge, heatmap, scorebar, csrf with context %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Third-Party Cyber Risk Dashboard</h1><div class="small-muted">{{ ORG }} · as of {{ today|dt }}</div></div>
+  <div class="no-print d-flex gap-2">
+    {% if current_user.can_edit %}
+    <form method="post" action="{{ url_for('monitoring.scan') }}">{{ csrf() }}<button class="btn btn-outline-primary btn-sm"><i class="bi bi-broadcast"></i> Run monitoring scan</button></form>
+    {% endif %}
+    <a href="{{ url_for('reports.portfolio_pdf') }}" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-pdf"></i> Board report</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% set tiles = [
+    ('Active vendors', kpis.vendors, 'bi-building', url_for('vendors.index')),
+    ('High / critical vendors', kpis.critical_high, 'bi-exclamation-octagon', url_for('vendors.index', rating='High')),
+    ('Open risks', kpis.open_risks, 'bi-exclamation-triangle', url_for('risks.index')),
+    ('Critical risks', kpis.critical_risks, 'bi-fire', url_for('risks.index', level='Critical')),
+    ('Avg residual risk', kpis.avg_residual, 'bi-speedometer', url_for('vendors.index')),
+    ('Overdue actions', kpis.overdue_actions, 'bi-alarm', url_for('risks.actions', status='overdue')),
+    ('Reviews due (30d)', kpis.reviews_due, 'bi-calendar-event', url_for('vendors.index', sort='review')),
+    ('Open alerts', kpis.alerts, 'bi-bell', url_for('monitoring.index')),
+  ] %}
+  {% for label, value, icon, link in tiles %}
+  <div class="col-6 col-md-3 col-xl-3"><a href="{{ link }}" class="text-decoration-none"><div class="card kpi h-100">
+    <div class="d-flex justify-content-between"><div><div class="value">{{ value }}</div><div class="label">{{ label }}</div></div><i class="bi {{ icon }}"></i></div>
+  </div></a></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Vendors by residual risk rating</div><div class="card-body"><div class="chart-box"><canvas id="ratingChart"></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Vendors by criticality tier</div><div class="card-body"><div class="chart-box"><canvas id="tierChart"></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Open risk heat map</div><div class="card-body">{{ heatmap(matrix, url_for('risks.index') ~ '?x=1') }}</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header">Top 10 vendors by residual risk</div><div class="card-body"><div class="chart-box" style="height:320px"><canvas id="topChart"></canvas></div></div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Portfolio control maturity by domain</div><div class="card-body"><div class="chart-box" style="height:320px"><canvas id="domainChart"></canvas></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Open risks by category</div><div class="card-body"><div class="chart-box"><canvas id="catChart"></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header d-flex justify-content-between">Latest monitoring alerts <a href="{{ url_for('monitoring.index') }}" class="small">View all</a></div>
+    <ul class="list-group list-group-flush">
+      {% for e in events %}
+      <li class="list-group-item small"><i class="bi bi-circle-fill sev-{{ e.severity }}"></i> <b>{{ e.vendor.name }}</b> – {{ e.title }}<div class="small-muted">{{ e.event_type }} · {{ e.detected_at|dt }}</div></li>
+      {% else %}<li class="list-group-item small text-muted">No open alerts.</li>{% endfor %}
+    </ul></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Upcoming / overdue reassessments</div>
+    <ul class="list-group list-group-flush">
+      {% for v in upcoming %}
+      <li class="list-group-item small d-flex justify-content-between"><span><a href="{{ url_for('vendors.detail', vid=v.id) }}">{{ v.name }}</a> {{ tier_badge(v.tier) }}</span>
+        <span class="{{ 'text-danger fw-semibold' if v.review_overdue }}">{{ v.next_review_date|dt }}{% if v.review_overdue %} (overdue){% endif %}</span></li>
+      {% endfor %}
+    </ul></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const rcL = {{ rating_counts.keys()|list|tojson }}, rcV = {{ rating_counts.values()|list|tojson }};
+new Chart(ratingChart, {type:'doughnut', data:{labels:rcL, datasets:[{data:rcV, backgroundColor:rcL.map(k=>RISK_COLOURS[k])}]}, options:{plugins:{legend:{position:'right'}}}});
+const tcL = {{ tier_counts.keys()|list|tojson }}, tcV = {{ tier_counts.values()|list|tojson }};
+new Chart(tierChart, {type:'bar', data:{labels:tcL, datasets:[{label:'Vendors', data:tcV, backgroundColor:['#b91c1c','#ea580c','#ca8a04','#16a34a']}]}, options:{plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
+const topNames = {{ top|map(attribute='name')|list|tojson }}, topRes = {{ top|map(attribute='residual_risk')|list|tojson }}, topInh = {{ top|map(attribute='inherent_risk')|list|tojson }}, topRat = {{ top|map(attribute='risk_rating')|list|tojson }};
+new Chart(topChart, {type:'bar', data:{labels:topNames, datasets:[{label:'Inherent', data:topInh, backgroundColor:'#cbd5e1'},{label:'Residual', data:topRes, backgroundColor:topRat.map(r=>RISK_COLOURS[r])}]}, options:{indexAxis:'y', scales:{x:{min:0,max:100}}}});
+const dom = {{ domain_avg|tojson }}, domNames = {{ DOMAINS|tojson }};
+new Chart(domainChart, {type:'radar', data:{labels:Object.keys(dom).map(k=>domNames[k]), datasets:[{label:'Average control effectiveness %', data:Object.values(dom), backgroundColor:'rgba(37,99,235,.2)', borderColor:'#2563eb'}]}, options:{scales:{r:{min:0,max:100, pointLabels:{font:{size:9}}}}}});
+const cats = {{ categories|tojson }};
+new Chart(catChart, {type:'bar', data:{labels:Object.keys(cats), datasets:[{data:Object.values(cats), backgroundColor:PALETTE}]}, options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{precision:0}}}}});
+</script>
+{% endblock %}
