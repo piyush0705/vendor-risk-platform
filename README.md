@@ -22,19 +22,35 @@ infrastructure) and maps every control to **ISO/IEC 27001:2022, NIST CSF 2.0, SO
 
 ## Quick start
 
-Requirements: Python 3.10+ (tested on 3.13). No internet needed at runtime — all front-end assets are bundled.
+**Requirements:** Python 3.10 or newer (tested on 3.10, 3.11, 3.12, 3.13). Windows users: tick
+*"Add Python to PATH"* in the installer. No internet is needed after the dependencies are installed, because all
+front-end assets are bundled.
+
+**Windows:** double-click `start.bat`
+
+**macOS / Linux:**
 
 ```bash
-./start.sh            # Linux / macOS
-start.bat             # Windows
+cd vendor-risk-platform
+./start.sh
 ```
 
-or manually:
+The script creates a virtual environment, installs every dependency from `requirements.txt`, loads the demo
+data on first run, starts the server and opens your browser. Run `start.bat --reset` or `./start.sh --reset` to reload the demo data.
+
+**Docker (alternative):**
+
+```bash
+docker build -t vendorshield .
+docker run -p 5000:5000 vendorshield
+```
+
+**Manual install:**
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python run.py          # seeds demo data automatically on first run
+.venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip install -r requirements.txt
+.venv/bin/python run.py                          # Windows: .venv\Scripts\python run.py
 ```
 
 Open **http://127.0.0.1:5000** and sign in:
