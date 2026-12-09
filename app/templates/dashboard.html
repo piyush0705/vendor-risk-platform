@@ -66,7 +66,7 @@ new Chart(tierChart, {type:'bar', data:{labels:tcL, datasets:[{label:'Vendors', 
 const topNames = {{ top|map(attribute='name')|list|tojson }}, topRes = {{ top|map(attribute='residual_risk')|list|tojson }}, topInh = {{ top|map(attribute='inherent_risk')|list|tojson }}, topRat = {{ top|map(attribute='risk_rating')|list|tojson }};
 new Chart(topChart, {type:'bar', data:{labels:topNames, datasets:[{label:'Inherent', data:topInh, backgroundColor:'#cbd5e1'},{label:'Residual', data:topRes, backgroundColor:topRat.map(r=>RISK_COLOURS[r])}]}, options:{indexAxis:'y', scales:{x:{min:0,max:100}}}});
 const dom = {{ domain_avg|tojson }}, domNames = {{ DOMAINS|tojson }};
-new Chart(domainChart, {type:'radar', data:{labels:Object.keys(dom).map(k=>domNames[k]), datasets:[{label:'Average control effectiveness %', data:Object.values(dom), backgroundColor:'rgba(37,99,235,.2)', borderColor:'#2563eb'}]}, options:{scales:{r:{min:0,max:100, pointLabels:{font:{size:9}}}}}});
+new Chart(domainChart, {type:'radar', data:{labels:Object.keys(dom).map(k=>wrapLabel(domNames[k])), datasets:[{label:'Average control effectiveness %', data:Object.values(dom), backgroundColor:'rgba(37,99,235,.2)', borderColor:'#2563eb'}]}, options:{scales:{r:{min:0,max:100, pointLabels:{font:{size:9}}}}}});
 const cats = {{ categories|tojson }};
 new Chart(catChart, {type:'bar', data:{labels:Object.keys(cats), datasets:[{data:Object.values(cats), backgroundColor:PALETTE}]}, options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{precision:0}}}}});
 </script>

@@ -1,11 +1,35 @@
-# VendorShield — Third-Party Vendor Cybersecurity Risk Assessment System
+# VendorShield: Third-Party Vendor Cybersecurity Risk Assessment System
+
+![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
+![Flask](https://img.shields.io/badge/flask-3.x-black)
+![Tests](https://img.shields.io/badge/tests-18%20passing-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Frameworks](https://img.shields.io/badge/mapped%20to-ISO%2027001%20%C2%B7%20NIST%20CSF%202.0%20%C2%B7%20SOC%202%20%C2%B7%20GDPR%20%C2%B7%20NIS2-0f2747)
 
 A working **Third-Party Risk Management (TPRM)** platform for identifying, assessing, quantifying, treating
 and continuously monitoring the cybersecurity risk that suppliers bring to an organisation. It follows the
 supplier-risk lifecycle used by GRC teams in regulated sectors (financial services, healthcare, critical
 infrastructure) and maps every control to **ISO/IEC 27001:2022, NIST CSF 2.0, SOC 2, EU GDPR and EU NIS2**.
 
-> Built as an MSc application portfolio project (Cybersecurity Risk Management).
+![Dashboard](docs/screenshots/dashboard.png)
+
+## The risk lifecycle it implements
+
+```mermaid
+flowchart LR
+    A[Onboard vendor] --> B[Business Impact<br/>Assessment]
+    B -->|inherent risk + tier| C[Security questionnaire<br/>internal or vendor portal]
+    C --> D[Analyst review<br/>evidence verification]
+    D -->|control effectiveness| E[Residual risk<br/>& rating]
+    D -->|each control gap| F[Risk register<br/>+ remediation actions]
+    E --> G[FAIR Monte Carlo<br/>EUR loss exposure, ROSI]
+    F --> H[Treatment<br/>mitigate / accept / transfer]
+    E --> I[Continuous monitoring<br/>alerts feed back into score]
+    I --> E
+    H --> J[Board & vendor reports<br/>PDF / Excel / audit trail]
+    G --> J
+    I -->|reassessment due by tier| C
+```
 
 ## What it covers
 
@@ -19,6 +43,16 @@ infrastructure) and maps every control to **ISO/IEC 27001:2022, NIST CSF 2.0, SO
 | 6. Business impact assessment | BIA covering data sensitivity/volume, access level, CIA + financial/operational/regulatory/reputational impact, RTO, substitutability, critical-function flag (DORA/NIS2) |
 | 7. Mitigation & continuous monitoring | Auto-generated risks + remediation actions for each control gap with SLA due dates; automatic closure when a later assessment shows the control in place; monitoring engine for certificate/contract expiry, overdue reviews/actions, security-rating drops, CVE exposure, credential leaks, breach reports |
 | 8. Reporting & decision-making | Executive dashboard, **board portfolio PDF**, per-vendor PDF report with recommendation, Excel/CSV risk register, **ROSI** (return on security investment) for proposed controls, risk-appetite exceedance probability |
+
+
+## Screenshots
+
+| | |
+|---|---|
+| **Assessment results:** domain radar, framework alignment, control gaps<br>![](docs/screenshots/assessment-results.png) | **FAIR quantitative analysis:** loss exceedance curve, ROSI<br>![](docs/screenshots/fair-analysis.png) |
+| **Risk register:** inherent vs residual heat maps<br>![](docs/screenshots/risk-register.png) | **Vendor inventory:** ranked by residual risk<br>![](docs/screenshots/vendors.png) |
+| **Business Impact Assessment**<br>![](docs/screenshots/bia.png) | **Vendor self-service questionnaire portal**<br>![](docs/screenshots/vendor-portal.png) |
+| **Continuous monitoring**<br>![](docs/screenshots/monitoring.png) | **Control library & framework mapping**<br>![](docs/screenshots/frameworks.png) |
 
 ## Quick start
 
@@ -67,7 +101,7 @@ Open **http://127.0.0.1:5000** and sign in:
 .venv/bin/flask --app run seed          # reset DB and reload demo data
 .venv/bin/flask --app run monitor       # run a monitoring scan (schedule daily with cron)
 .venv/bin/flask --app run create-user jdoe 'S3cure!pass' --role analyst --name "Jane Doe"
-.venv/bin/python -m pytest -q           # run the test suite (18 tests)
+.venv/bin/python -m pytest -q           # run the test suite (18 tests, also run by GitHub Actions on 3.10-3.13)
 ```
 
 Environment variables: `SECRET_KEY`, `DATABASE_URL` (any SQLAlchemy URL, e.g. PostgreSQL), `ORG_NAME`,
@@ -122,3 +156,8 @@ audit logging of logins, failed logins, changes and exports.
   organisation's risk appetite statement and approved by the risk committee.
 * For production: run behind a WSGI server (e.g. `gunicorn "app:create_app()"`), use PostgreSQL, set a strong
   `SECRET_KEY`, add SSO/MFA and email delivery of portal links.
+
+## Author
+
+**[piyush0705](https://github.com/piyush0705)**. Built as a portfolio project demonstrating cybersecurity risk management, GRC and
+third-party/supply-chain risk practice. Licensed under the MIT License.

@@ -23,3 +23,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 });
+// Wrap long chart labels into multiple lines (Chart.js accepts string arrays)
+window.wrapLabel = function (s, max) {
+  max = max || 16; const words = String(s).split(' '); const lines = []; let cur = '';
+  words.forEach(function (w) { if ((cur + ' ' + w).trim().length > max && cur) { lines.push(cur); cur = w; } else { cur = (cur + ' ' + w).trim(); } });
+  if (cur) lines.push(cur); return lines;
+};

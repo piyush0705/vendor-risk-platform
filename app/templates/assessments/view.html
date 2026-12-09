@@ -84,7 +84,7 @@
 {% if a.domain_scores and a.status in ('Submitted', 'Reviewed') %}
 <script>
 const ds = {{ a.domain_scores|tojson }}, names = {{ DOMAINS|tojson }};
-new Chart(domainRadar, {type:'radar', data:{labels:Object.keys(ds).map(k=>names[k]), datasets:[{label:'Control effectiveness %', data:Object.values(ds), backgroundColor:'rgba(37,99,235,.2)', borderColor:'#2563eb', pointBackgroundColor:Object.values(ds).map(v=>v>=75?'#16a34a':v>=50?'#ca8a04':'#b91c1c')}]}, options:{scales:{r:{min:0,max:100,pointLabels:{font:{size:9}}}}}});
+new Chart(domainRadar, {type:'radar', data:{labels:Object.keys(ds).map(k=>wrapLabel(names[k])), datasets:[{label:'Control effectiveness %', data:Object.values(ds), backgroundColor:'rgba(37,99,235,.2)', borderColor:'#2563eb', pointBackgroundColor:Object.values(ds).map(v=>v>=75?'#16a34a':v>=50?'#ca8a04':'#b91c1c')}]}, options:{scales:{r:{min:0,max:100,pointLabels:{font:{size:9}}}}}});
 </script>
 {% endif %}
 {% endblock %}
